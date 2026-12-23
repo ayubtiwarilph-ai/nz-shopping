@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>New Zealand packing and shopping list</title>
+<meta name="claude:search" content="A shopping checklist for a couple moving to New Zealand, with clothes, utensils, bedding and accessories. Add or delete items, count how many are bought and tick them off.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{--bg:#eef3f2;--card:#fff;--ink:#14302e;--mute:#56706d;--line:#cfdcda;--accent:#0f6b63;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1f1e;--card:#172b29;--ink:#e5f0ee;--mute:#9bb5b1;--line:#2c4643;--accent:#5cc4b7;--on:#07201d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1f1e;--card:#172b29;--ink:#e5f0ee;--mute:#9bb5b1;--line:#2c4643;--accent:#5cc4b7;--on:#07201d;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 14px 60px}
+h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0}
+h1{font-size:2rem;line-height:1.1}
+h2{font-size:1.3rem;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+h2 small,p{color:var(--mute);font:400 .9rem Figtree,system-ui,sans-serif}
+progress{width:100%;height:10px;accent-color:var(--accent)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:18px}
+ul{list-style:none;margin:8px 0;padding:0}
+li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+li label{display:flex;gap:10px;align-items:center;flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
+li.done label span{text-decoration:line-through;color:var(--mute)}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+.ctl{display:flex;align-items:center;gap:6px;margin-left:auto}
+.ctl .need{width:58px;text-align:center}
+.ctl b{min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);min-height:36px;padding:4px 10px}
+button{cursor:pointer;min-width:36px}
+.add{display:flex;gap:6px}
+.add input[type=text]{flex:1;min-width:0}
+.add input[type=number]{width:64px}
+.add button,#undo{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#undo{position:fixed;left:50%;transform:translateX(-50%);bottom:0;margin-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NZ List">
+</head>
+<body>
+<main>
+<h1>Our New Zealand shopping list</h1>
+<p id="total" aria-live="polite"></p>
+<progress id="bar" value="0" max="1" aria-label="Items bought"></progress>
+<div id="lists"></div>
+</main>
+<button id="undo" hidden>Undo delete</button>
+<script>
+const start={
+"Clothes":"Mens Winter Track:1,Mens Summer Track:1,Mens Formal Pant:1,Mens Jeans:2,Mens Sweatshirts:1,Mens Jacket:2,Mens Windsheater:2,Mens Shoes:2,Mens Inner Wears:5,Mens Socks:10,Mens Suit Set:1,Mens Thermal Coat:2,Womens Winter Track:2,Womens Summer Track:2,Womens Formal Pant:2,Womens Jeans:2,Womens Sweatshirts:1,Womens Jacket:2,Womens Windsheater:2,Womens Shoes:2,Womens Inner Wears:10,Womens Socks:10,Womens Thermal Coat:2,Slippers:2",
+"Utensils":"Rice Cooker:2,Karai:1,Deure:1,Dadu Punyau:1,Spoon and Fork:6,Masala Box:1",
+"Bedding":"Heavy Blanket:1,Summer Blanket:1,Blanket Cover:2,Bedsheet:2",
+"Extra Accessories":"Universal Adaptor:1,Powerbank:1,Umbrella:1"};
+const KEY="nz-list-v1";
+let data,last;
+try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!data)data=Object.entries(start).map(([name,s])=>({name,items:s.split(",").map(x=>{const[n,q]=x.split(":");return{n,q:+q,b:0}})}));
+const $=id=>document.getElementById(id);
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+function change(fn,focus){fn();save();render();if(focus)document.querySelector(`[data-k="${focus}"]`)?.focus()}
+function render(){
+let all=0,got=0;
+$("lists").replaceChildren(...data.map((c,i)=>{
+ const rows=c.items.map((it,j)=>{
+  all+=it.q;got+=it.b;
+  const k=i+"-"+j;
+  const btn=(text,label,id,fn)=>{const b=el("button",{type:"button",textContent:text,onclick:()=>change(fn,id+k)});b.setAttribute("aria-label",label+" "+it.n);b.dataset.k=id+k;return b};
+  const box=el("input",{type:"checkbox",checked:it.b>=it.q,onchange:()=>change(()=>it.b=box.checked?it.q:0,"c"+k)});
+  box.dataset.k="c"+k;
+  return el("li",{className:it.b>=it.q?"done":""},el("label",{},box,el("span",{textContent:it.n})),
+   el("div",{className:"ctl"},
+    btn("−","One less bought:","m",()=>it.b=Math.max(0,it.b-1)),
+    el("b",{textContent:it.b+" /"}),
+    el("input",{type:"number",className:"need",min:1,inputMode:"numeric",value:it.q,ariaLabel:"Total needed: "+it.n,onchange:e=>change(()=>{it.q=Math.max(1,Math.floor(+e.target.value)||1);it.b=Math.min(it.b,it.q)},"q"+k)}),
+    btn("+","One more bought:","p",()=>it.b=Math.min(it.q,it.b+1)),
+    btn("✕","Delete","d",()=>{last={i,j,it};c.items.splice(j,1);$("undo").hidden=false})));
+ });
+ const name=el("input",{type:"text",placeholder:"Add an item",required:true,ariaLabel:"New item in "+c.name});
+ name.dataset.k="a"+i;
+ const qty=el("input",{type:"number",min:1,value:1,ariaLabel:"Quantity needed"});
+ const form=el("form",{className:"add",onsubmit:e=>{e.preventDefault();const n=name.value.trim();if(n)change(()=>c.items.push({n,q:Math.max(1,Math.floor(+qty.value)||1),b:0}),"a"+i)}},name,qty,el("button",{textContent:"Add"}));
+ const left=c.items.filter(x=>x.b<x.q).length;
+ return el("section",{},el("h2",{},c.name,el("small",{textContent:left?left+" left to buy":"All bought"})),el("ul",{},...rows),form);
+}));
+$("total").textContent=got+" of "+all+" pieces bought";
+$("bar").max=all||1;$("bar").value=got;
+}
+$("undo").onclick=()=>{change(()=>data[last.i].items.splice(last.j,0,last.it));$("undo").hidden=true};
+render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
